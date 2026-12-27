@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>聊天模拟器 · 播放预览与后台配置</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Mobile Top Tabs -->
+    <nav class="mobile-tabs" aria-label="视图切换">
+      <button type="button" class="mobile-tab active" data-tab="preview">聊天预览</button>
+      <button type="button" class="mobile-tab" data-tab="editor">后台配置</button>
+    </nav>
+
+    <!-- Left: Phone Preview & Playback Bar -->
+    <section class="preview-pane" id="previewPane">
+      <div class="preview-topbar">
+        <div class="preview-status">
+          <span class="status-dot" id="playStatusDot"></span>
+          <span id="playStatusText">待播放</span>
+          <span class="status-divider">·</span>
+          <span id="progressText">0 / 0</span>
+          <span class="status-divider">·</span>
+          <span id="elapsedText">00:00.0</span>
+        </div>
+        <div class="preview-quick-actions">
+          <label class="toggle-chip" title="关闭后播放不会自动滚动；开启时仅在接近底部时跟随，手动上滑后不会强制拉回">
+            <input type="checkbox" id="quickAutoScroll" />
+            <span>自动滚底</span>
+          </label>
+          <label class="color-chip-label" title="随时调节顶部栏颜色">
+            <span>顶栏颜色</span>
+            <input type="color" id="quickHeaderColor" value="#1E88E5" />
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnPureMode" title="隐藏后台进入纯净预览/录屏模式 (快捷键 H)">
+            纯净预览
+          </button>
+        </div>
+      </div>
+
+      <div class="phone-stage">
+        <div class="phone-frame" id="phoneFrame">
+          <!-- WeChat-like Status & Navigation Header -->
+          <header class="chat-header" id="chatHeader">
+            <div class="chat-header-inner">
+              <button type="button" class="header-icon-btn" aria-label="返回" tabindex="-1">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+              <div class="header-title-wrap">
+                <h1 class="header-title" id="headerTitle">小青</h1>
+                <span class="header-subtitle" id="headerSubtitle" hidden></span>
+              </div>
+              <button type="button" class="header-icon-btn" aria-label="更多" tabindex="-1">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                  <circle cx="5.5" cy="12" r="1.75"></circle>
+                  <circle cx="12" cy="12" r="1.75"></circle>
+                  <circle cx="18.5" cy="12" r="1.75"></circle>
+                </svg>
+              </button>
+            </div>
+          </header>
+
+          <!-- Chat Message Scroll Area -->
+          <main class="chat-body" id="chatBody">
+            <div class="chat-messages" id="chatMessages"></div>
+            <div class="chat-empty" id="chatEmpty" hidden>
+              <p>点击下方「播放」开始按时间轴演示聊天内容</p>
+            </div>
+          </main>
+
+          <!-- Decorative Mobile WeChat Bottom Bar (No Real Chat Logic) -->
+          <footer class="chat-footer" aria-hidden="true">
+            <div class="footer-icon">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="22"></line>
+              </svg>
+            </div>
+            <div class="footer-input-fake"></div>
+            <div class="footer-icon">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9.5"></circle>
+                <path d="M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8"></path>
+                <circle cx="9" cy="10" r="0.9" fill="currentColor" stroke="none"></circle>
+                <circle cx="15" cy="10" r="0.9" fill="currentColor" stroke="none"></circle>
+              </svg>
+            </div>
+            <div class="footer-icon">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9.5"></circle>
+                <line x1="12" y1="8" x2="12" y2="16"></line>
+                <line x1="8" y1="12" x2="16" y2="12"></line>
+              </svg>
+            </div>
+          </footer>
+
+          <!-- In-Phone Image Lightbox (opens inside chat frame) -->
+          <div class="phone-media-viewer" id="imageLightbox" hidden role="dialog" aria-modal="true" aria-label="图片放大预览">
+            <button type="button" class="viewer-close" id="closeImageLightbox" aria-label="关闭图片预览">✕</button>
+            <div class="viewer-content">
+              <img id="lightboxImg" src="" alt="放大预览图片" title="点击放大/还原" />
+              <p class="viewer-caption" id="lightboxCaption" hidden></p>
+            </div>
+          </div>
+
+          <!-- In-Phone Video Player (opens inside chat frame) -->
+          <div class="phone-media-viewer" id="videoModal" hidden role="dialog" aria-modal="true" aria-label="视频播放">
+            <button type="button" class="viewer-close" id="closeVideoModal" aria-label="关闭视频播放">✕</button>
+            <div class="viewer-content">
+              <video id="modalVideo" controls playsinline preload="metadata"></video>
+              <p class="viewer-caption" id="videoModalCaption" hidden></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Playback Controls Bar -->
+      <div class="playback-bar">
+        <button type="button" class="btn btn-primary" id="btnPlayPause">
+          <svg id="playIcon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          <span id="playPauseLabel">播放</span>
+        </button>
+        <button type="button" class="btn" id="btnReplay">重播</button>
+        <button type="button" class="btn" id="btnShowAll">全部显示</button>
+        <button type="button" class="btn" id="btnClearScreen">清空画面</button>
+        <div class="export-controls-group">
+          <label class="toggle-chip" title="导出视频时遇到图片或视频，自动模拟点击放大/展示封面约1.5秒，方便剪辑替换素材">
+            <input type="checkbox" id="quickExportOpenMedia" checked />
+            <span>导出点开媒体</span>
+          </label>
+          <select id="exportResSelect" title="导出视频清晰度（竖屏 9:16）" aria-label="清晰度">
+            <option value="720">720P</option>
+            <option value="1080" selected>1080P</option>
+            <option value="1440">2K</option>
+            <option value="2160">4K</option>
+          </select>
+          <select id="exportFpsSelect" title="导出视频帧率" aria-label="帧率">
+            <option value="24">24帧</option>
+            <option value="30" selected>30帧</option>
+            <option value="60">60帧</option>
+            <option value="120">120帧</option>
+          </select>
+          <button type="button" class="btn btn-export" id="btnExportVideo" title="按当前清晰度、帧率和倍速渲染并导出竖屏视频">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="14" height="14" rx="2"></rect>
+              <polygon points="16 10 22 7 22 17 16 14 16 10"></polygon>
+            </svg>
+            <span>导出视频</span>
+          </button>
+        </div>
+        <div class="speed-control">
+          <label for="speedSelect">倍速</label>
+          <select id="speedSelect">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2x</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Exit pure mode floating trigger -->
+      <button type="button" class="floating-exit-pure" id="btnExitPure" title="返回后台配置 (快捷键 H)">
+        返回后台
+      </button>
+    </section>
+
+    <!-- Right: Admin / Configuration Panel -->
+    <aside class="editor-pane" id="editorPane">
+      <header class="editor-header">
+        <div>
+          <h2>后台配置</h2>
+          <p class="editor-hint">修改后自动保存至浏览器，点击左侧「播放」即可按时间轴演示</p>
+        </div>
+        <div class="editor-header-actions">
+          <button type="button" class="btn btn-sm" id="btnExportJson">导出配置</button>
+          <label class="btn btn-sm file-btn">
+            导入配置
+            <input type="file" id="importJsonInput" accept="application/json,.json" hidden />
+          </label>
+          <button type="button" class="btn btn-sm btn-danger-ghost" id="btnResetDemo">恢复示例</button>
+        </div>
+      </header>
+
+      <div class="editor-scroll">
+        <!-- Section 1: Appearance & Profiles -->
+        <section class="card">
+          <div class="card-title-row">
+            <h3>界面与双方资料</h3>
+          </div>
+
+          <div class="form-grid-2">
+            <label class="field">
+              <span>上方昵称文字</span>
+              <input type="text" id="cfgHeaderTitle" placeholder="例如：小青" maxlength="32" />
+            </label>
+            <label class="field">
+              <span>顶部副标题（可选）</span>
+              <input type="text" id="cfgHeaderSubtitle" placeholder="留空则不显示" maxlength="32" />
+            </label>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <span>顶部栏颜色（默认蓝色）</span>
+              <div class="color-picker-row">
+                <input type="color" id="cfgHeaderColor" value="#1E88E5" />
+                <input type="text" id="cfgHeaderColorText" class="mono-input" value="#1E88E5" maxlength="7" />
+              </div>
+              <div class="swatch-row" id="headerSwatches">
+                <button type="button" class="swatch" data-color="#1E88E5" style="background:#1E88E5" title="经典蓝"></button>
+                <button type="button" class="swatch" data-color="#2563EB" style="background:#2563EB" title="深海蓝"></button>
+                <button type="button" class="swatch" data-color="#0EA5E9" style="background:#0EA5E9" title="天空蓝"></button>
+                <button type="button" class="swatch" data-color="#EDEDED" style="background:#EDEDED" title="微信灰"></button>
+                <button type="button" class="swatch" data-color="#07C160" style="background:#07C160" title="微信绿"></button>
+                <button type="button" class="swatch" data-color="#1F2937" style="background:#1F2937" title="深炭黑"></button>
+                <button type="button" class="swatch" data-color="#7C3AED" style="background:#7C3AED" title="暮光紫"></button>
+              </div>
+            </div>
+            <div class="field">
+              <span>顶部文字颜色</span>
+              <select id="cfgHeaderTextMode">
+                <option value="auto">自动适配深浅</option>
+                <option value="light">白色文字</option>
+                <option value="dark">黑色文字</option>
+              </select>
+              <div class="avatar-shape-row">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="cfgShowTyping" checked />
+                  <span>播放对方消息前显示「正在输入」</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <span>聊天区背景色</span>
+              <div class="color-picker-row">
+                <input type="color" id="cfgBgColor" value="#EDEDED" />
+                <input type="text" id="cfgBgColorText" class="mono-input" value="#EDEDED" maxlength="7" />
+              </div>
+            </div>
+            <div class="field">
+              <span>头像形状</span>
+              <select id="cfgAvatarShape">
+                <option value="circle">圆形（匹配草图）</option>
+                <option value="rounded">圆角方形（微信风）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="profile-grid">
+            <!-- Left / Other profile -->
+            <div class="profile-box">
+              <div class="profile-box-head">
+                <div class="avatar-preview" id="leftAvatarPreview"></div>
+                <div class="profile-box-meta">
+                  <strong>对方（左侧气泡）</strong>
+                  <input type="text" id="cfgLeftName" placeholder="对方昵称" maxlength="20" />
+                </div>
+              </div>
+              <div class="profile-actions">
+                <label class="btn btn-sm file-btn">
+                  上传头像
+                  <input type="file" id="leftAvatarFile" accept="image/*" hidden />
+                </label>
+                <input type="url" id="cfgLeftAvatarUrl" placeholder="或粘贴头像图片链接" />
+                <button type="button" class="btn btn-sm btn-ghost" id="btnResetLeftAvatar">重置</button>
+              </div>
+            </div>
+
+            <!-- Right / Me profile -->
+            <div class="profile-box">
+              <div class="profile-box-head">
+                <div class="avatar-preview" id="rightAvatarPreview"></div>
+                <div class="profile-box-meta">
+                  <strong>我方（右侧气泡）</strong>
+                  <input type="text" id="cfgRightName" placeholder="我方昵称" maxlength="20" />
+                </div>
+              </div>
+              <div class="profile-actions">
+                <label class="btn btn-sm file-btn">
+                  上传头像
+                  <input type="file" id="rightAvatarFile" accept="image/*" hidden />
+                </label>
+                <input type="url" id="cfgRightAvatarUrl" placeholder="或粘贴头像图片链接" />
+                <button type="button" class="btn btn-sm btn-ghost" id="btnResetRightAvatar">重置</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 2: Add / Edit Message -->
+        <section class="card">
+          <div class="card-title-row">
+            <h3 id="msgFormTitle">添加消息</h3>
+            <button type="button" class="btn btn-sm btn-ghost" id="btnCancelEdit" hidden>取消编辑</button>
+          </div>
+
+          <form id="messageForm" class="msg-form">
+            <div class="form-grid-3">
+              <label class="field">
+                <span>发送方</span>
+                <select id="msgSender">
+                  <option value="right">我方（右侧）</option>
+                  <option value="left">对方（左侧）</option>
+                  <option value="system">时间提示条</option>
+                </select>
+              </label>
+              <label class="field" id="msgTypeField">
+                <span>内容类型</span>
+                <select id="msgType">
+                  <option value="text">文字</option>
+                  <option value="image">图片</option>
+                  <option value="video">视频</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>间隔播放时间（秒）</span>
+                <input type="number" id="msgDelay" min="0" max="600" step="0.1" value="1.2" />
+              </label>
+            </div>
+
+            <!-- Blank pause before typing indicator (only for left/other side) -->
+            <div class="field" id="msgThinkDelayGroup" hidden>
+              <span>思考前空白停顿（秒，选填）</span>
+              <input type="number" id="msgThinkDelay" min="0" max="600" step="0.1" value="1" placeholder="例如 1" />
+              <p class="field-hint">先完全空白等待这段时间，<b>然后</b>再按上方「间隔播放时间」显示「···」正在输入，最后弹出消息。</p>
+            </div>
+
+            <!-- Text input -->
+            <div class="field" id="msgTextGroup">
+              <span id="msgTextLabel">文字内容</span>
+              <textarea id="msgText" rows="2" placeholder="输入聊天文字（支持换行）"></textarea>
+            </div>
+
+            <!-- Media input (image / video) -->
+            <div class="media-inputs" id="msgMediaGroup" hidden>
+              <div class="field">
+                <span id="msgMediaLabel">图片 / 视频来源</span>
+                <div class="media-upload-row">
+                  <label class="btn btn-sm file-btn">
+                    <span id="msgUploadBtnText">选择本地文件</span>
+                    <input type="file" id="msgMediaFile" accept="image/*,video/*" hidden />
+                  </label>
+                  <input type="url" id="msgMediaUrl" placeholder="或粘贴网络图片 / 视频直链（mp4/webm/jpg/png）" />
+                </div>
+                <p class="field-hint" id="msgMediaHint"></p>
+              </div>
+              <div class="field" id="msgMediaThumbWrap" hidden>
+                <span>当前媒体预览</span>
+                <div class="editor-media-preview" id="editorMediaPreview"></div>
+              </div>
+              <div class="form-grid-2" id="msgVideoExtra" hidden>
+                <label class="field">
+                  <span>视频标题/备注（可选）</span>
+                  <input type="text" id="msgVideoCaption" placeholder="例如：现场实拍" maxlength="40" />
+                </label>
+                <label class="field">
+                  <span>视频封面链接（可选）</span>
+                  <input type="url" id="msgVideoPoster" placeholder="留空自动截取首帧" />
+                </label>
+              </div>
+            </div>
+
+            <div class="form-footer-row">
+              <span class="field-hint" id="totalTimeHint">提示：支持 0.1 秒精度控制每条消息出现间隔。</span>
+              <button type="submit" class="btn btn-primary" id="btnSubmitMsg">添加到列表</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Section 3: Message Timeline List -->
+        <section class="card">
+          <div class="card-title-row">
+            <h3>消息时间轴（共 <span id="msgCount">0</span> 条）</h3>
+            <span class="timeline-total" id="timelineTotal">总时长 0.0 秒</span>
+          </div>
+          <div class="message-list" id="messageList"></div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Export Video Progress Modal -->
+  <div class="modal-backdrop" id="exportModal" hidden role="dialog" aria-modal="true" aria-label="导出播放视频">
+    <div class="export-dialog">
+      <h3>正在导出聊天播放视频…</h3>
+      <p class="export-sub" id="exportFormatNote">使用浏览器内置录制引擎，导出期间请勿关闭当前标签页。</p>
+      <div class="export-preview-wrap">
+        <canvas id="exportCanvas" width="720" height="1280"></canvas>
+      </div>
+      <div class="export-progress-track">
+        <div class="export-progress-fill" id="exportProgressFill" style="width: 0%"></div>
+      </div>
+      <div class="export-meta-row">
+        <span id="exportProgressText">准备渲染…</span>
+        <button type="button" class="btn btn-sm btn-danger-ghost" id="btnCancelExport">取消导出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
