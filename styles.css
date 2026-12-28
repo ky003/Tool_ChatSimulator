@@ -418,6 +418,105 @@ button {
   box-shadow: none;
 }
 
+/* WeChat-style File Card Bubble */
+.msg-bubble.is-file {
+  padding: 0;
+  background: transparent !important;
+  box-shadow: none;
+}
+
+.msg-file-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 220px;
+  max-width: 100%;
+  padding: 12px 13px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+
+.msg-row.right .msg-file-card::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: -5px;
+  width: 9px;
+  height: 9px;
+  background: #ffffff;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+  transform: rotate(45deg);
+}
+
+.msg-row.left .msg-file-card::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: -5px;
+  width: 9px;
+  height: 9px;
+  background: #ffffff;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  border-left: 1px solid rgba(0, 0, 0, 0.08);
+  transform: rotate(45deg);
+}
+
+.msg-file-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.msg-file-name {
+  font-size: 14.5px;
+  line-height: 1.3;
+  color: #191919;
+  font-weight: 400;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-all;
+}
+
+.msg-file-size {
+  font-size: 11.5px;
+  color: #999999;
+}
+
+.msg-file-badge {
+  position: relative;
+  width: 40px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  clip-path: polygon(0 0, 74% 0, 100% 22%, 100% 100%, 0 100%);
+}
+
+.msg-file-badge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
 .msg-media-card {
   position: relative;
   border-radius: 8px;

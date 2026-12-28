@@ -48,7 +48,6 @@
     autoScroll: true,
     exportResolution: "1080",
     exportFps: 30,
-    exportOpenMedia: true,
     leftProfile: {
       name: "小青",
       avatar: DEFAULT_LEFT_AVATAR,
@@ -144,7 +143,6 @@
     btnShowAll: document.getElementById("btnShowAll"),
     btnClearScreen: document.getElementById("btnClearScreen"),
     btnExportVideo: document.getElementById("btnExportVideo"),
-    quickExportOpenMedia: document.getElementById("quickExportOpenMedia"),
     exportResSelect: document.getElementById("exportResSelect"),
     exportFpsSelect: document.getElementById("exportFpsSelect"),
     speedSelect: document.getElementById("speedSelect"),
@@ -194,6 +192,10 @@
     msgTextGroup: document.getElementById("msgTextGroup"),
     msgTextLabel: document.getElementById("msgTextLabel"),
     msgText: document.getElementById("msgText"),
+    msgFileGroup: document.getElementById("msgFileGroup"),
+    msgRealFileInput: document.getElementById("msgRealFileInput"),
+    msgFileName: document.getElementById("msgFileName"),
+    msgFileSize: document.getElementById("msgFileSize"),
     msgMediaGroup: document.getElementById("msgMediaGroup"),
     msgMediaLabel: document.getElementById("msgMediaLabel"),
     msgUploadBtnText: document.getElementById("msgUploadBtnText"),
@@ -205,6 +207,7 @@
     msgVideoExtra: document.getElementById("msgVideoExtra"),
     msgVideoCaption: document.getElementById("msgVideoCaption"),
     msgVideoPoster: document.getElementById("msgVideoPoster"),
+    msgAutoOpenInExport: document.getElementById("msgAutoOpenInExport"),
     btnSubmitMsg: document.getElementById("btnSubmitMsg"),
 
     msgCount: document.getElementById("msgCount"),
@@ -298,6 +301,26 @@
     return `${String(mins).padStart(2, "0")}:${rem.toFixed(1).padStart(4, "0")}`;
   }
 
+  function formatFileSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return `${n}B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)}K`;
+    if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)}M`;
+    return `${(n / (1024 * 1024 * 1024)).toFixed(1)}G`;
+  }
+
+  function getFileBadgeInfo(fileName) {
+    const ext = String(fileName || "").split(".").pop().trim().toLowerCase();
+    if (ext === "pdf") return { label: "PDF", bg: "#EA4335" };
+    if (["doc", "docx", "wps"].includes(ext)) return { label: "W", bg: "#2B7DE9" };
+    if (["xls", "xlsx", "csv"].includes(ext)) return { label: "X", bg: "#1E8E3E" };
+    if (["ppt", "pptx"].includes(ext)) return { label: "P", bg: "#E67E22" };
+    if (["zip", "rar", "7z", "tar", "gz"].includes(ext)) return { label: "ZIP", bg: "#F59E0B" };
+    if (["txt", "md", "json"].includes(ext)) return { label: "TXT", bg: "#64748B" };
+    if (["mp3", "wav", "m4a", "flac"].includes(ext)) return { label: "音频", bg: "#8B5CF6" };
+    return { label: (ext && ext.length <= 4 ? ext.toUpperCase() : "FILE"), bg: "#64748B" };
+  }
+
   function getSpeed() {
     return Math.max(0.25, Number(el.speedSelect.value) || 1);
   }
@@ -352,7 +375,6 @@
     el.cfgHeaderTextMode.value = config.headerTextMode || "auto";
     el.cfgShowTyping.checked = Boolean(config.showTyping);
     el.quickAutoScroll.checked = Boolean(config.autoScroll);
-    el.quickExportOpenMedia.checked = config.exportOpenMedia !== false;
     el.exportResSelect.value = String(config.exportResolution || "1080");
     el.exportFpsSelect.value = String(config.exportFps || 30);
     el.cfgBgColor.value = isValidHex(config.bgColor) ? config.bgColor : "#EDEDED";
@@ -452,6 +474,21 @@
       } else {
         card.innerHTML = `<div style="padding:20px 14px;color:#fff;font-size:12px;">视频未设置或需重新上传</div>`;
       }
+      bubble.appendChild(card);
+    } else if (msg.type === "file") {
+      bubble.className = "msg-bubble is-file";
+      const fileName = msg.fileName || msg.text || "未命名文件";
+      const fileSize = msg.fileSize || "";
+      const badge = getFileBadgeInfo(fileName);
+      const card = document.createElement("div");
+      card.className = "msg-file-card";
+      card.innerHTML = `
+        <div class="msg-file-info">
+          <div class="msg-file-name">${escapeAttr(fileName)}</div>
+          <div class="msg-file-size">${escapeAttr(fileSize)}</div>
+        </div>
+        <div class="msg-file-badge" style="background:${badge.bg}">${escapeAttr(badge.label)}</div>
+      `;
       bubble.appendChild(card);
     } else {
       bubble.className = "msg-bubble is-text";
@@ -803,16 +840,21 @@
 
       const textWrap = document.createElement("div");
       textWrap.className = "msg-item-text-wrap";
-      const typeLabel = msg.sender === "system" ? "时间条" : msg.type === "image" ? "图片" : msg.type === "video" ? "视频" : "文字";
+      const typeLabel = msg.sender === "system" ? "时间条" : msg.type === "image" ? "图片" : msg.type === "video" ? "视频" : msg.type === "file" ? "文件" : "文字";
       const summaryText = msg.type === "text"
         ? (msg.text || "(空文字)")
-        : `[${typeLabel}] ${msg.text || (mediaUrl ? "已设置媒体" : "待上传/填写链接")}`;
+        : msg.type === "file"
+          ? `[文件] ${msg.fileName || msg.text || "未命名文件"}${msg.fileSize ? ` (${msg.fileSize})` : ""}`
+          : `[${typeLabel}] ${msg.text || (mediaUrl ? "已设置媒体" : "待上传/填写链接")}`;
       const thinkBadge = msg.sender === "left" && Number(msg.thinkDelay) > 0
         ? ` · 先空白 ${Number(msg.thinkDelay).toFixed(1)}s`
         : "";
+      const openBadge = (msg.type === "image" || msg.type === "video") && msg.autoOpenInExport
+        ? " · 导出点开"
+        : "";
       textWrap.innerHTML = `
         <div class="msg-item-summary">${escapeAttr(summaryText)}</div>
-        <div class="msg-item-sub">第 ${idx + 1} 条 · 累计 ${formatSec(cumulative)}${thinkBadge}${msg.needsReupload && !runtimeBlobUrls.has(msg.id) ? " · 需重新选择本地视频" : ""}</div>
+        <div class="msg-item-sub">第 ${idx + 1} 条 · 累计 ${formatSec(cumulative)}${thinkBadge}${openBadge}${msg.needsReupload && !runtimeBlobUrls.has(msg.id) ? " · 需重新选择本地视频" : ""}</div>
       `;
       body.appendChild(textWrap);
 
@@ -935,7 +977,8 @@
     el.msgTextLabel.textContent = isSystem ? "时间提示文字" : "文字内容";
     el.msgText.placeholder = isSystem ? "例如：14:25 或 昨天 21:03" : "输入聊天文字（支持换行）";
 
-    el.msgMediaGroup.hidden = type === "text";
+    el.msgFileGroup.hidden = type !== "file";
+    el.msgMediaGroup.hidden = type !== "image" && type !== "video";
     el.msgVideoExtra.hidden = type !== "video";
 
     if (type === "image") {
@@ -955,7 +998,7 @@
   function renderDraftMediaPreview() {
     const type = el.msgType.value;
     const url = draftMedia.mediaUrl || el.msgMediaUrl.value.trim();
-    if (type === "text" || !url) {
+    if ((type !== "image" && type !== "video") || !url) {
       el.msgMediaThumbWrap.hidden = true;
       el.editorMediaPreview.innerHTML = "";
       return;
@@ -1001,6 +1044,10 @@
     el.msgMediaFile.value = "";
     el.msgVideoCaption.value = "";
     el.msgVideoPoster.value = "";
+    el.msgRealFileInput.value = "";
+    el.msgFileName.value = "";
+    el.msgFileSize.value = "";
+    el.msgAutoOpenInExport.checked = false;
     updateFormVisibility();
     highlightActiveTimelineItem();
   }
@@ -1020,6 +1067,9 @@
     el.msgText.value = msg.type === "text" ? (msg.text || "") : "";
     el.msgVideoCaption.value = msg.type === "video" ? (msg.text || "") : "";
     el.msgVideoPoster.value = msg.posterUrl || "";
+    el.msgFileName.value = msg.type === "file" ? (msg.fileName || msg.text || "") : "";
+    el.msgFileSize.value = msg.type === "file" ? (msg.fileSize || "") : "";
+    el.msgAutoOpenInExport.checked = Boolean(msg.autoOpenInExport);
 
     const effectiveUrl = getEffectiveMediaUrl(msg);
     draftMedia = {
@@ -1244,6 +1294,14 @@
       renderDraftMediaPreview();
     });
 
+    el.msgRealFileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      el.msgFileName.value = file.name;
+      el.msgFileSize.value = formatFileSize(file.size);
+      showToast(`已读取文件：${file.name}`);
+    });
+
     el.btnCancelEdit.addEventListener("click", resetMessageForm);
 
     el.messageForm.addEventListener("submit", (e) => {
@@ -1266,6 +1324,19 @@
         }
         msgPayload.text = text;
         msgPayload.mediaUrl = "";
+        msgPayload.autoOpenInExport = false;
+      } else if (type === "file") {
+        const fileName = el.msgFileName.value.trim();
+        if (!fileName) {
+          showToast("请选择文件或填写文件名");
+          el.msgFileName.focus();
+          return;
+        }
+        msgPayload.fileName = fileName;
+        msgPayload.fileSize = el.msgFileSize.value.trim();
+        msgPayload.text = fileName;
+        msgPayload.mediaUrl = "";
+        msgPayload.autoOpenInExport = false;
       } else {
         const finalUrl = draftMedia.mediaUrl || el.msgMediaUrl.value.trim();
         if (!finalUrl) {
@@ -1275,6 +1346,7 @@
         msgPayload.mediaUrl = finalUrl;
         msgPayload.text = type === "video" ? el.msgVideoCaption.value.trim() : "";
         msgPayload.posterUrl = type === "video" ? el.msgVideoPoster.value.trim() : "";
+        msgPayload.autoOpenInExport = Boolean(el.msgAutoOpenInExport.checked);
         msgPayload.needsReupload = false;
       }
 
@@ -1372,11 +1444,6 @@
       config.autoScroll = el.quickAutoScroll.checked;
       saveConfig();
       showToast(config.autoScroll ? "已开启智能跟随滚底（手动上滑不会拉回）" : "已关闭自动滚底");
-    });
-    el.quickExportOpenMedia.addEventListener("change", () => {
-      config.exportOpenMedia = el.quickExportOpenMedia.checked;
-      saveConfig();
-      showToast(config.exportOpenMedia ? "导出视频时会自动点开图片/视频封面" : "导出视频时不再自动点开图片/视频");
     });
     el.exportResSelect.addEventListener("change", () => {
       config.exportResolution = el.exportResSelect.value;
@@ -1662,15 +1729,18 @@
         const w = Math.min(560, ctx.measureText(msg.text || "").width + 32);
         return { kind: "system", w, h: 42 };
       }
+      if (msg.type === "file") {
+        return { kind: "file", w: 416, h: 114, rowH: Math.max(avatarSize, 114) };
+      }
       if (msg.type === "image" || msg.type === "video") {
         const asset = mediaAssets.get(msg.id);
         let w = 360, h = 250;
         if (asset) {
           const sw = asset.naturalWidth || asset.width || 360;
           const sh = asset.naturalHeight || asset.height || 250;
-          const scale = Math.min(390 / sw, 460 / sh, 1.4);
-          w = Math.max(180, Math.round(sw * scale));
-          h = Math.max(140, Math.round(sh * scale));
+          const scale = Math.min(430 / sw, 460 / sh, 2.0);
+          w = Math.max(80, Math.round(sw * scale));
+          h = Math.max(40, Math.round(sh * scale));
         }
         return { kind: msg.type, w, h, rowH: Math.max(avatarSize, h) };
       }
@@ -1688,7 +1758,6 @@
 
     // Build message timeline timestamps (scaled by current speed)
     const speed = getSpeed();
-    const openMediaEnabled = config.exportOpenMedia !== false;
     const events = [];
     let cursorMs = 0;
     for (let i = 0; i < config.messages.length; i++) {
@@ -1704,7 +1773,7 @@
       const appearMs = cursorMs;
 
       let mediaPreview = null;
-      if (openMediaEnabled && (m.type === "image" || m.type === "video") && mediaAssets.has(m.id)) {
+      if (m.autoOpenInExport && (m.type === "image" || m.type === "video") && mediaAssets.has(m.id)) {
         const tapStartMs = appearMs + 500 / speed;
         const tapEndMs = tapStartMs + 280 / speed;
         const openInEndMs = tapEndMs + 220 / speed;
@@ -1941,13 +2010,70 @@
             l.lines.forEach((ln, li) => {
               ctx.fillText(ln, bx + textPadX, startY + li * lineHeight);
             });
+          } else if (l.kind === "file") {
+            ctx.fillStyle = "#FFFFFF";
+            drawRoundRectPath(ctx, bx, y, l.w, l.h, 11);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(0,0,0,0.06)";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.save();
+            ctx.fillStyle = "#FFFFFF";
+            ctx.translate(isRight ? bx + l.w : bx, y + 32);
+            ctx.rotate(Math.PI / 4);
+            ctx.fillRect(-7, -7, 14, 14);
+            ctx.restore();
+            const fName = msg.fileName || msg.text || "未命名文件";
+            const fSize = msg.fileSize || "";
+            const badge = getFileBadgeInfo(fName);
+            const badgeW = 68;
+            const badgeH = 80;
+            const badgeX = bx + l.w - 22 - badgeW;
+            const badgeY = y + (l.h - badgeH) / 2;
+            ctx.save();
+            drawRoundRectPath(ctx, badgeX, badgeY, badgeW, badgeH, 8);
+            ctx.clip();
+            ctx.fillStyle = badge.bg;
+            ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+            ctx.fillStyle = "rgba(255,255,255,0.34)";
+            ctx.beginPath();
+            ctx.moveTo(badgeX + badgeW - 18, badgeY);
+            ctx.lineTo(badgeX + badgeW, badgeY);
+            ctx.lineTo(badgeX + badgeW, badgeY + 18);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = "#FFFFFF";
+            ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(badge.label, badgeX + badgeW / 2, badgeY + badgeH / 2 + 4);
+            ctx.restore();
+            const textX = bx + 22;
+            const maxTextW = badgeX - textX - 16;
+            ctx.fillStyle = "#191919";
+            ctx.font = '500 26px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            let displayName = fName;
+            if (ctx.measureText(displayName).width > maxTextW) {
+              while (displayName.length > 1 && ctx.measureText(displayName + "…").width > maxTextW) {
+                displayName = displayName.slice(0, -1);
+              }
+              displayName += "…";
+            }
+            ctx.fillText(displayName, textX, fSize ? y + 40 : y + l.h / 2);
+            if (fSize) {
+              ctx.fillStyle = "#888888";
+              ctx.font = '21px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+              ctx.fillText(fSize, textX, y + 76, maxTextW);
+            }
           } else {
             ctx.save();
             drawRoundRectPath(ctx, bx, y, l.w, l.h, 14);
             ctx.clip();
             const asset = mediaAssets.get(msg.id);
             if (asset) {
-              drawCoverMedia(ctx, asset, bx, y, l.w, l.h);
+              ctx.drawImage(asset, bx, y, l.w, l.h);
             } else {
               ctx.fillStyle = "#1E293B";
               ctx.fillRect(bx, y, l.w, l.h);

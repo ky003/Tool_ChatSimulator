@@ -129,10 +129,6 @@
         <button type="button" class="btn" id="btnShowAll">全部显示</button>
         <button type="button" class="btn" id="btnClearScreen">清空画面</button>
         <div class="export-controls-group">
-          <label class="toggle-chip" title="导出视频时遇到图片或视频，自动模拟点击放大/展示封面约1.5秒，方便剪辑替换素材">
-            <input type="checkbox" id="quickExportOpenMedia" checked />
-            <span>导出点开媒体</span>
-          </label>
           <select id="exportResSelect" title="导出视频清晰度（竖屏 9:16）" aria-label="清晰度">
             <option value="720">720P</option>
             <option value="1080" selected>1080P</option>
@@ -319,6 +315,7 @@
                   <option value="text">文字</option>
                   <option value="image">图片</option>
                   <option value="video">视频</option>
+                  <option value="file">文件</option>
                 </select>
               </label>
               <label class="field">
@@ -338,6 +335,30 @@
             <div class="field" id="msgTextGroup">
               <span id="msgTextLabel">文字内容</span>
               <textarea id="msgText" rows="2" placeholder="输入聊天文字（支持换行）"></textarea>
+            </div>
+
+            <!-- File card input -->
+            <div class="media-inputs" id="msgFileGroup" hidden>
+              <div class="field">
+                <span>从本地选择文件（自动读取文件名与大小）</span>
+                <div class="media-upload-row">
+                  <label class="btn btn-sm file-btn">
+                    <span>选择文件</span>
+                    <input type="file" id="msgRealFileInput" hidden />
+                  </label>
+                  <span class="field-hint">也可不上传，直接在下方手动填写文件名和大小。</span>
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>文件名（含后缀自动识别图标）</span>
+                  <input type="text" id="msgFileName" placeholder="例如：简历.pdf" maxlength="80" />
+                </label>
+                <label class="field">
+                  <span>文件大小</span>
+                  <input type="text" id="msgFileSize" placeholder="例如：175.5K 或 2.3M" maxlength="20" />
+                </label>
+              </div>
             </div>
 
             <!-- Media input (image / video) -->
@@ -367,6 +388,10 @@
                   <input type="url" id="msgVideoPoster" placeholder="留空自动截取首帧" />
                 </label>
               </div>
+              <label class="checkbox-inline" style="margin-top: 2px;">
+                <input type="checkbox" id="msgAutoOpenInExport" />
+                <span>导出视频时模拟点击打开此图片/视频（展示约 1.5 秒）</span>
+              </label>
             </div>
 
             <div class="form-footer-row">
